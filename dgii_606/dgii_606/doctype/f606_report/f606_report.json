@@ -1,0 +1,47 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 0,
+ "autoname": "naming_series:",
+ "creation": "2026-01-01 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "tax_id",
+  "period",
+  "section_details",
+  "details",
+  "section_totals",
+  "record_count",
+  "total_amount"
+ ],
+ "fields": [
+  {"fieldname":"naming_series","fieldtype":"Select","label":"Serie","options":"F606-.YYYY.-.#####","default":"F606-.YYYY.-.#####","reqd":1},
+  {"fieldname":"tax_id","fieldtype":"Data","label":"RNC o Cédula del contribuyente","reqd":1,"length":11},
+  {"fieldname":"period","fieldtype":"Data","label":"Período (AAAAMM)","reqd":1,"length":6},
+  {"fieldname":"section_details","fieldtype":"Section Break","label":"Detalle de compras"},
+  {"fieldname":"details","fieldtype":"Table","label":"Registros 606","options":"F606 Detail","reqd":1},
+  {"fieldname":"section_totals","fieldtype":"Section Break","label":"Resumen calculado","collapsible":1},
+  {"fieldname":"record_count","fieldtype":"Int","label":"Cantidad de registros","read_only":1},
+  {"fieldname":"total_amount","fieldtype":"Currency","label":"Monto facturado neto","read_only":1,"precision":"2"}
+ ],
+ "index_web_pages_for_search": 0,
+ "is_submittable": 0,
+ "links": [],
+ "modified": "2026-01-01 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "DGII 606",
+ "name": "F606 Report",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {"create":1,"delete":1,"email":1,"export":1,"import":1,"print":1,"read":1,"report":1,"role":"Accounts User","share":1,"write":1},
+  {"create":1,"delete":1,"email":1,"export":1,"import":1,"print":1,"read":1,"report":1,"role":"Accounts Manager","share":1,"write":1},
+  {"create":1,"delete":1,"email":1,"export":1,"import":1,"print":1,"read":1,"report":1,"role":"System Manager","share":1,"write":1}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

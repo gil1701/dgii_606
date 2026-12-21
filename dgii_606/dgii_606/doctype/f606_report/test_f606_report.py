@@ -1,0 +1,1 @@
+"""El núcleo independiente del ERP se prueba en dgii_606/tests."""

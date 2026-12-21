@@ -1,0 +1,7 @@
+Metadata-Version: 2.4
+Name: dgii_606
+Version: 0.1.0
+Summary: Captura y exportación del formato DGII 606 para ERPNext
+Requires-Dist: openpyxl<4,>=3.1
+Dynamic: requires-dist
+Dynamic: summary
