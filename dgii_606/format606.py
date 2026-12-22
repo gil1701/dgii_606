@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from html.parser import HTMLParser
 from typing import Any, Mapping
 
 
@@ -326,6 +328,160 @@ def _excel_date(month_cell: Any, day_cell: Any, row_number: int, label: str) -> 
         return date(year, month, int(day_text)).isoformat()
     except ValueError as exc:
         raise ValueError(f"Fila {row_number}: {label} no es una fecha válida.") from exc
+
+
+class _DGIIResponseHTMLParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.tables: list[list[list[str]]] = []
+        self.inputs: dict[str, str] = {}
+        self._table_stack: list[dict[str, Any]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        if tag == "table":
+            self._table_stack.append({"rows": [], "row": None, "cell": None})
+        elif tag == "tr" and self._table_stack:
+            self._table_stack[-1]["row"] = []
+        elif tag in ("td", "th") and self._table_stack:
+            table = self._table_stack[-1]
+            if table["row"] is not None:
+                table["cell"] = []
+        elif tag == "input":
+            input_id = re.sub(r"[^a-z0-9]", "", (attributes.get("id") or "").lower())
+            value = attributes.get("value") or ""
+            for name in ("txtRncEmisor", "txtFechaDesde", "txtFechaHasta", "hdnMessage"):
+                if input_id.endswith(name.lower()):
+                    self.inputs[name] = value.strip()
+
+    def handle_data(self, data: str) -> None:
+        for table in self._table_stack:
+            if table["cell"] is not None:
+                table["cell"].append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self._table_stack:
+            return
+        table = self._table_stack[-1]
+        if tag in ("td", "th") and table["cell"] is not None:
+            table["row"].append("".join(table["cell"]).strip())
+            table["cell"] = None
+        elif tag == "tr" and table["row"] is not None:
+            table["rows"].append(table["row"])
+            table["row"] = None
+        elif tag == "table":
+            completed = self._table_stack.pop()
+            if completed["rows"]:
+                self.tables.append(completed["rows"])
+
+
+def _dgii_header_key(value: str) -> str:
+    normalized = unicodedata.normalize("NFD", value)
+    without_accents = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
+    return re.sub(r"[^A-Z0-9]", "", without_accents.upper())
+
+
+def _dgii_response_amount(value: str) -> str | None:
+    raw = value.replace("\xa0", "").strip()
+    cleaned = re.sub(r"[^0-9,.-]", "", raw)
+    if not cleaned:
+        return None
+    if "," in cleaned and "." in cleaned:
+        if cleaned.rfind(",") > cleaned.rfind("."):
+            cleaned = cleaned.replace(".", "").replace(",", ".")
+        else:
+            cleaned = cleaned.replace(",", "")
+    elif "," in cleaned:
+        decimal_places = len(cleaned.rsplit(",", 1)[1])
+        cleaned = cleaned.replace(",", ".") if cleaned.count(",") == 1 and decimal_places in (1, 2) else cleaned.replace(",", "")
+    amount = _decimal(cleaned)
+    return _money(amount) if amount is not None else None
+
+
+def _dgii_query_period(inputs: Mapping[str, str]) -> str:
+    try:
+        start = datetime.strptime(inputs.get("txtFechaDesde", ""), "%d/%m/%Y").date()
+        end = datetime.strptime(inputs.get("txtFechaHasta", ""), "%d/%m/%Y").date()
+    except ValueError:
+        return ""
+    if (start.year, start.month) == (end.year, end.month):
+        return f"{start.year:04d}{start.month:02d}"
+    return ""
+
+
+def parse_dgii_query_response(response_text: str) -> dict[str, Any]:
+    """Extrae campos explícitos de la respuesta HTML de Consulta e-NCF Recibidos."""
+    if not isinstance(response_text, str) or not response_text.strip():
+        raise ValueError("Pegue el cuerpo de la respuesta de la consulta DGII.")
+    if len(response_text.encode("utf-8")) > 2 * 1024 * 1024:
+        raise ValueError("La respuesta supera el límite de 2 MB.")
+
+    parser = _DGIIResponseHTMLParser()
+    parser.feed(response_text)
+    message = _dgii_header_key(parser.inputs.get("hdnMessage", ""))
+    if message.startswith("NOHAYDATOS"):
+        raise ValueError("La respuesta de la consulta DGII indica que no hay datos; no se importó la cuadrícula que pudiera conservar resultados anteriores.")
+
+    result_rows = None
+    column_indexes: dict[str, int] = {}
+    for rows in parser.tables:
+        for header_index, header_row in enumerate(rows):
+            headers = [_dgii_header_key(value) for value in header_row]
+            if "ENCF" not in headers or "TOTALITBIS" not in headers:
+                continue
+            column_indexes = {header: index for index, header in enumerate(headers)}
+            result_rows = rows[header_index + 1:]
+            break
+        if result_rows is not None:
+            break
+    if result_rows is None:
+        raise ValueError("No se encontró la tabla de resultados e-NCF en la respuesta. Pegue el cuerpo de la pestaña Response, no los encabezados de la solicitud.")
+
+    query_supplier_id = re.sub(r"\D", "", parser.inputs.get("txtRncEmisor", ""))
+    if len(query_supplier_id) not in (9, 11):
+        query_supplier_id = ""
+    details: list[dict[str, Any]] = []
+    for row in result_rows:
+        ncf = row[column_indexes["ENCF"]].strip() if column_indexes["ENCF"] < len(row) else ""
+        if not ncf:
+            continue
+        supplier_id = ""
+        rnc_index = column_indexes.get("RNCEMISOR")
+        if rnc_index is not None and rnc_index < len(row):
+            supplier_id = re.sub(r"\D", "", row[rnc_index])
+        if len(supplier_id) not in (9, 11):
+            supplier_id = query_supplier_id
+
+        def cell_value(header: str) -> str:
+            index = column_indexes.get(header)
+            return row[index].strip() if index is not None and index < len(row) else ""
+
+        total = _dgii_response_amount(cell_value("MONTOTOTAL"))
+        itbis_billed = _dgii_response_amount(cell_value("TOTALITBIS"))
+        goods_amount = None
+        if total is not None and itbis_billed is not None:
+            goods_amount = _money(_decimal(total) - _decimal(itbis_billed))
+        received_date = cell_value("FECHARECEPCION")
+        purchase_date = _as_date(received_date.split(maxsplit=1)[0]) if received_date else None
+
+        details.append({
+            "supplier_tax_id": supplier_id,
+            "identification_type": infer_identification_type(supplier_id) if supplier_id else "",
+            "invoice_number": ncf,
+            "purchase_date": purchase_date.isoformat() if purchase_date else "",
+            "goods_amount": goods_amount,
+            "itbis_billed": itbis_billed,
+            "itbis_withheld": _dgii_response_amount(cell_value("TOTALITBISRETENIDO")),
+            "income_withheld": _dgii_response_amount(cell_value("TOTALMONTORETENCIONRENTA")),
+            "dgii_query_total": total,
+            "dgii_received_date": received_date,
+        })
+        if len(details) > MAX_RECORDS:
+            raise ValueError(f"La respuesta supera el máximo de {MAX_RECORDS} comprobantes.")
+
+    if not details:
+        raise ValueError("La respuesta contiene la tabla, pero no incluye comprobantes para importar.")
+    return {"period": _dgii_query_period(parser.inputs), "details": details}
 
 
 def parse_excel(content: bytes) -> dict[str, Any]:

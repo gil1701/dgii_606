@@ -9,6 +9,7 @@ from dgii_606.format606 import (
     build_txt,
     infer_identification_type,
     parse_excel,
+    parse_dgii_query_response,
     submission_total,
     validate_submission,
 )
@@ -102,6 +103,64 @@ class Format606Tests(unittest.TestCase):
         submission = make_submission(make_detail(invoice_number="E310008778098"))
 
         self.assertEqual(validate_submission(submission), [])
+
+    def test_parses_dgii_query_response_and_defaults_amount_to_goods(self):
+        response = """
+        1|#||4|7575|updatePanel|ctl00_ContentPlaceHolder1_upd1|
+        <input id="ctl00_ContentPlaceHolder1_txtRncEmisor" value="101586542" />
+        <input id="txtFechaDesde" value="01/11/2026" />
+        <input id="txtFechaHasta" value="30/11/2026" />
+        <table id="ctl00_ContentPlaceHolder1_gvEmisorCF">
+          <tr><th>e-NCF</th><th>Fecha Recepción</th><th>RNC Emisor</th><th>Moneda</th>
+          <th>Monto Total</th><th>Total Itbis</th><th>Total Itbis Retenido</th>
+          <th>Total Monto Retención Renta</th><th>Fecha Aprob Comercial</th></tr>
+          <tr><td>E310000014554</td><td>01/11/2026 09:16:05 P.M.</td><td>&nbsp;</td><td>&nbsp;</td>
+          <td>2048</td><td>288</td><td>0</td><td>0</td><td>&nbsp;</td></tr>
+          <tr><td>E310000014555</td><td>01/11/2026 09:21:33 P.M.</td><td>&nbsp;</td><td>&nbsp;</td>
+          <td>2566.3</td><td>339.31</td><td>0</td><td>0</td><td>&nbsp;</td></tr>
+          <tr><td>E310000014985</td><td>07/11/2026 02:29:55 P.M.</td><td>&nbsp;</td><td>&nbsp;</td>
+          <td>1484.8</td><td>208.8</td><td>0</td><td>0</td><td>&nbsp;</td></tr>
+        </table>
+        |18|formAction|./ConsultaRCF.Aspx|
+        """
+
+        result = parse_dgii_query_response(response)
+
+        self.assertEqual(result["period"], "202611")
+        self.assertEqual(len(result["details"]), 3)
+        detail = result["details"][0]
+        self.assertEqual(detail["supplier_tax_id"], "101586542")
+        self.assertEqual(detail["identification_type"], "1")
+        self.assertEqual(detail["invoice_number"], "E310000014554")
+        self.assertEqual(detail["purchase_date"], "2026-11-01")
+        self.assertEqual(detail["goods_amount"], "1760.00")
+        self.assertEqual(detail["itbis_billed"], "288.00")
+        self.assertEqual(detail["itbis_withheld"], "0.00")
+        self.assertEqual(detail["income_withheld"], "0.00")
+        self.assertEqual(detail["dgii_query_total"], "2048.00")
+        self.assertEqual(detail["dgii_received_date"], "01/11/2026 09:16:05 P.M.")
+        self.assertNotIn("services_amount", detail)
+        self.assertEqual(result["details"][1]["invoice_number"], "E310000014555")
+        self.assertEqual(result["details"][1]["purchase_date"], "2026-11-01")
+        self.assertEqual(result["details"][1]["goods_amount"], "2226.99")
+        self.assertEqual(result["details"][1]["itbis_billed"], "339.31")
+        self.assertEqual(result["details"][2]["purchase_date"], "2026-11-07")
+        self.assertEqual(result["details"][2]["goods_amount"], "1276.00")
+        self.assertEqual(result["details"][2]["dgii_query_total"], "1484.80")
+
+    def test_rejects_text_without_dgii_results_grid(self):
+        with self.assertRaisesRegex(ValueError, "No se encontró la tabla"):
+            parse_dgii_query_response("respuesta sin cuadrícula de resultados")
+
+    def test_does_not_import_stale_grid_when_dgii_message_says_no_data(self):
+        response = """
+        <input id="ctl00_ContentPlaceHolder1_hdnMessage" value="No hay datos" />
+        <table><tr><th>e-NCF</th><th>Monto Total</th><th>Total Itbis</th></tr>
+        <tr><td>E310000014554</td><td>2048</td><td>288</td></tr></table>
+        """
+
+        with self.assertRaisesRegex(ValueError, "indica que no hay datos"):
+            parse_dgii_query_response(response)
 
     def test_minor_expense_ncf_must_use_filer_identification(self):
         submission = make_submission(make_detail(invoice_number="B1300000001"))

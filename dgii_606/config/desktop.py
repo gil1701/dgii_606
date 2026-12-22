@@ -6,9 +6,9 @@ def get_data():
         {
             "module_name": "DGII 606",
             "type": "module",
-            "label": _("DGII 606"),
+            "label": _("DGII 606 y 607"),
             "color": "blue",
             "icon": "octicon octicon-file-directory",
-            "description": _("Captura y exportación del formato 606"),
+            "description": _("Reportes de compras 606 y ventas 607"),
         }
     ]

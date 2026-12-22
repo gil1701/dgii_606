@@ -6,6 +6,7 @@ from dgii_606.format606 import (
     build_excel,
     build_txt,
     normalized_detail,
+    parse_dgii_query_response,
     parse_excel,
     submission_total,
     validate_submission as validate_format606,
@@ -82,3 +83,17 @@ def import_excel(file_url):
         return parse_excel(file_doc.get_content())
     except ValueError as exc:
         frappe.throw(str(exc), title=_("No se pudo importar el Excel 606"))
+
+
+@frappe.whitelist()
+def import_dgii_query_response(response_text, name=None):
+    if name:
+        if not frappe.has_permission("F606 Report", "write", name):
+            frappe.throw(_("No tiene permiso para modificar este reporte."), frappe.PermissionError)
+    elif not frappe.has_permission("F606 Report", "create"):
+        frappe.throw(_("No tiene permiso para crear un reporte 606."), frappe.PermissionError)
+
+    try:
+        return parse_dgii_query_response(response_text)
+    except ValueError as exc:
+        frappe.throw(str(exc), title=_("No se pudo importar la respuesta DGII"))

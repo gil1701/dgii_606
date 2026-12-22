@@ -3,6 +3,7 @@ README.md
 setup.py
 dgii_606/__init__.py
 dgii_606/format606.py
+dgii_606/format607.py
 dgii_606/hooks.py
 dgii_606/modules.txt
 dgii_606.egg-info/PKG-INFO
@@ -22,6 +23,14 @@ dgii_606/dgii_606/doctype/f606_report/f606_report.js
 dgii_606/dgii_606/doctype/f606_report/f606_report.json
 dgii_606/dgii_606/doctype/f606_report/f606_report.py
 dgii_606/dgii_606/doctype/f606_report/test_f606_report.py
+dgii_606/dgii_606/doctype/f607_detail/__init__.py
+dgii_606/dgii_606/doctype/f607_detail/f607_detail.json
+dgii_606/dgii_606/doctype/f607_detail/f607_detail.py
+dgii_606/dgii_606/doctype/f607_report/__init__.py
+dgii_606/dgii_606/doctype/f607_report/f607_report.json
+dgii_606/dgii_606/doctype/f607_report/f607_report.py
 dgii_606/public/js/f606_report.js
+dgii_606/public/js/f607_report.js
 dgii_606/tests/__init__.py
 dgii_606/tests/test_format606.py
+dgii_606/tests/test_format607.py

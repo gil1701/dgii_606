@@ -28,7 +28,9 @@
   "selective_consumption_tax",
   "other_taxes",
   "legal_tip",
-  "payment_method"
+  "payment_method",
+  "dgii_query_total",
+  "dgii_received_date"
  ],
  "fields": [
   {"fieldname":"supplier_tax_id","fieldtype":"Data","label":"RNC / Cédula","description":"Introduzca el RNC, la cédula o el número de pasaporte del proveedor.","reqd":1,"length":20,"in_list_view":1},
@@ -36,7 +38,7 @@
   {"fieldname":"goods_service_type","fieldtype":"Select","label":"Tipo bienes y servicios","options":"01 - Gastos de personal\n02 - Trabajos, suministros y servicios\n03 - Arrendamientos\n04 - Activos fijos\n05 - Gastos de representación\n06 - Otras deducciones admitidas\n07 - Gastos financieros\n08 - Gastos extraordinarios\n09 - Compras para costo de venta\n10 - Adquisiciones de activos\n11 - Gastos de seguros","reqd":1,"in_list_view":1},
   {"fieldname":"invoice_number","fieldtype":"Data","label":"NCF","reqd":1,"length":19,"in_list_view":1},
   {"fieldname":"modified_invoice_number","fieldtype":"Data","label":"NCF modificado","length":19},
-  {"fieldname":"purchase_date","fieldtype":"Date","label":"Fecha comprobante","reqd":1,"in_list_view":1},
+  {"fieldname":"purchase_date","fieldtype":"Date","label":"Fecha comprobante","description":"Al importar la respuesta DGII, se precarga con la fecha de recepción; revise si corresponde a la fecha del comprobante.","reqd":1,"in_list_view":1},
   {"fieldname":"payment_date","fieldtype":"Date","label":"Fecha de pago"},
   {"fieldname":"services_amount","fieldtype":"Currency","label":"Monto facturado servicios","precision":"2"},
   {"fieldname":"goods_amount","fieldtype":"Currency","label":"Monto facturado bienes","precision":"2"},
@@ -53,7 +55,9 @@
   {"fieldname":"selective_consumption_tax","fieldtype":"Currency","label":"Impuesto selectivo al consumo","precision":"2"},
   {"fieldname":"other_taxes","fieldtype":"Currency","label":"Otros impuestos","precision":"2"},
   {"fieldname":"legal_tip","fieldtype":"Currency","label":"Monto propina legal","precision":"2"},
-  {"fieldname":"payment_method","fieldtype":"Select","label":"Forma de pago","options":"01 - Efectivo\n02 - Cheque / transferencia\n03 - Tarjeta de crédito / débito\n04 - Compra a crédito\n05 - Permuta\n06 - Nota de crédito\n07 - Mixto\n08 - Otras formas de pago","reqd":1}
+  {"fieldname":"payment_method","fieldtype":"Select","label":"Forma de pago","options":"01 - Efectivo\n02 - Cheque / transferencia\n03 - Tarjeta de crédito / débito\n04 - Compra a crédito\n05 - Permuta\n06 - Nota de crédito\n07 - Mixto\n08 - Otras formas de pago","reqd":1},
+  {"fieldname":"dgii_query_total","fieldtype":"Currency","label":"Monto total e-CF (referencia DGII)","description":"Dato de referencia de la consulta DGII; no se usa como monto facturado en el archivo 606.","precision":"2","read_only":1},
+  {"fieldname":"dgii_received_date","fieldtype":"Data","label":"Fecha recepción (referencia DGII)","description":"Fecha y hora de recepción mostradas por DGII; su fecha también se precarga en Fecha comprobante al importar la respuesta.","length":40,"read_only":1}
  ],
  "index_web_pages_for_search": 0,
  "istable": 1,
@@ -64,6 +68,7 @@
  "name": "F606 Detail",
  "owner": "Administrator",
  "permissions": [],
+ "rows_threshold_for_grid_search": 1,
  "sort_field": "modified",
  "sort_order": "ASC",
  "states": [],

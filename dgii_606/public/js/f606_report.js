@@ -3,6 +3,9 @@ frappe.ui.form.on("F606 Report", {
 		frm.add_custom_button(__("Importar Excel 606"), () => {
 			open_import_dialog(frm);
 		}, __("Acciones"));
+		frm.add_custom_button(__("Importar respuesta de consulta DGII"), () => {
+			open_dgii_response_dialog(frm);
+		}, __("Acciones"));
 
 		if (frm.is_new()) return;
 
@@ -86,6 +89,55 @@ function open_import_dialog(frm) {
 	};
 
 	show_dialog();
+}
+
+function open_dgii_response_dialog(frm) {
+	const dialog = new frappe.ui.Dialog({
+		title: __("Importar respuesta de consulta DGII"),
+		fields: [
+			{
+				fieldname: "response_text",
+				fieldtype: "Small Text",
+				label: __("Cuerpo de la respuesta"),
+				description: __(
+					"En las herramientas del navegador, copia el contenido de Response de la búsqueda e-NCF recibidos. No pegues cookies ni encabezados de autenticación."
+				),
+				reqd: 1,
+			},
+		],
+		primary_action_label: __("Importar filas"),
+		primary_action(values) {
+			if (!values.response_text) return;
+			dialog.hide();
+			frappe.call({
+				method: "dgii_606.dgii_606.doctype.f606_report.f606_report.import_dgii_query_response",
+				args: {
+					response_text: values.response_text,
+					name: frm.is_new() ? "" : frm.doc.name,
+				},
+				freeze: true,
+				freeze_message: __("Leyendo los resultados de la consulta DGII..."),
+			}).then((response) => {
+				const result = response.message || {};
+				(result.details || []).forEach((row) => frm.add_child("details", row));
+				if (result.period && !frm.doc.period) {
+					return frm.set_value("period", result.period).then(() => result);
+				}
+				return result;
+			}).then((result) => {
+				frm.refresh_field("details");
+				frappe.msgprint({
+					title: __("Resultados DGII importados"),
+					message: __(
+						"Se agregaron {0} filas, sin reemplazar las existentes. Se completaron los campos disponibles y se precargó la fecha del comprobante con la fecha de recepción DGII. También se precargó el monto en bienes como monto total menos ITBIS, incluso si el comprobante corresponde a servicios. Revise las fechas, la clasificación y los importes, complete la forma de pago; el RNC del contribuyente también debe completarse en la cabecera.",
+						[result.details.length]
+					),
+					indicator: "blue",
+				});
+			});
+		},
+	});
+	dialog.show();
 }
 
 frappe.ui.form.on("F606 Detail", {
